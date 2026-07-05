@@ -1,0 +1,65 @@
+# MarkItDown UI
+
+This folder contains local UIs for the cloned MarkItDown source tree.
+
+- `native/MarkItDownUI.swift`: native macOS AppKit desktop app, no browser and no local port.
+- `convert_worker.py`: Python worker called by the native macOS app.
+- `desktop_app.py`: Tkinter fallback desktop app.
+- `server.py`: local browser UI at `http://127.0.0.1:8765`.
+
+## macOS Native App
+
+MarkItDown requires Python 3.10 or newer.
+
+```bash
+cd markitdown
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -e 'packages/markitdown[all]'
+zsh ui/native/build_macos_app.sh
+```
+
+After setup, double-click:
+
+```text
+MarkItDown UI.app
+```
+
+The app bundle is intentionally stored at the repository root. It expects
+`.venv/bin/python` and `ui/convert_worker.py` to be next to it.
+
+### macOS Notes
+
+- This UI is macOS-specific and uses AppKit.
+- The app forces light Aqua appearance so text remains readable in system dark mode.
+- The app does not embed Python. It delegates conversion to the repository-local `.venv`.
+- If the app does not launch after rebuilding, run `zsh ui/native/build_macos_app.sh` once to refresh Launch Services registration.
+- `open_markitdown_ui.command` is a convenience launcher that opens the `.app` and exits.
+
+## Tkinter Fallback
+
+```bash
+cd markitdown
+source .venv/bin/activate
+python ui/desktop_app.py
+```
+
+## Browser UI
+
+```bash
+cd markitdown
+source .venv/bin/activate
+python ui/server.py
+```
+
+Then open:
+
+```text
+http://127.0.0.1:8765
+```
+
+## Notes
+
+- File uploads are converted through a temporary local file and deleted after conversion.
+- URL and local path conversion run with the same filesystem and network permissions as the Python process.
+- Plugin conversion uses whatever `markitdown.plugin` entry points are installed in the active environment.

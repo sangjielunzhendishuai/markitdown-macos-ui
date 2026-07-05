@@ -127,6 +127,9 @@ celerybeat.pid
 # Environments
 .env
 .venv
+.local-python/
+.pip-cache/
+markitdown-ui.log
 env/
 venv/
 ENV/
