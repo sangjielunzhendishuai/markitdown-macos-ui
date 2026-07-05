@@ -75,6 +75,49 @@ def build_stream_info(payload: dict, StreamInfo):
     return StreamInfo(extension=extension, mimetype=mime_type, charset=charset)
 
 
+def diagnose_empty_pdf(path: Path) -> Optional[str]:
+    if path.suffix.lower() != ".pdf":
+        return None
+
+    try:
+        import pdfplumber
+    except Exception:
+        return (
+            "No Markdown text was extracted. If this is a scanned PDF, run OCR first "
+            "and convert the OCR PDF."
+        )
+
+    try:
+        with pdfplumber.open(path) as pdf:
+            sample_pages = pdf.pages[: min(5, len(pdf.pages))]
+            if not sample_pages:
+                return "This PDF has no pages."
+
+            text_chars = 0
+            image_pages = 0
+            for page in sample_pages:
+                text_chars += len(page.extract_text() or "")
+                if page.images:
+                    image_pages += 1
+
+            if text_chars == 0 and image_pages == len(sample_pages):
+                return (
+                    f"No text layer was found in this PDF. The first {len(sample_pages)} "
+                    "page(s) appear to be image-only scans, so offline text extraction "
+                    "returns empty Markdown. Run OCR first, then convert the OCR PDF."
+                )
+
+            if text_chars == 0:
+                return (
+                    "No text layer was found in this PDF. It may use unsupported embedded "
+                    "fonts or scanned pages. Try OCR or another PDF text extraction tool first."
+                )
+    except Exception as exc:
+        return f"No Markdown text was extracted from this PDF. PDF diagnosis failed: {exc}"
+
+    return None
+
+
 def convert(payload: dict) -> dict:
     MarkItDown, StreamInfo = load_markitdown()
     source = payload.get("source", "").strip()
@@ -92,6 +135,11 @@ def convert(payload: dict) -> dict:
         keep_data_uris=bool(payload.get("keep_data_uris")),
     )
     markdown = getattr(result, "markdown", None) or getattr(result, "text_content", "")
+    if not markdown.strip():
+        diagnosis = diagnose_empty_pdf(Path(source))
+        if diagnosis:
+            raise ConversionError(diagnosis)
+
     return {
         "source_name": Path(source).name if source_type == "file" else source,
         "markdown": markdown,

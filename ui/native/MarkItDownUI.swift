@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let convertButton = NSButton(title: "Convert", target: nil, action: nil)
     private let copyButton = NSButton(title: "Copy", target: nil, action: nil)
     private let saveButton = NSButton(title: "Save .md", target: nil, action: nil)
+    private let logButton = NSButton(title: "Log", target: nil, action: nil)
     private let statusLabel = NSTextField(labelWithString: "Ready")
     private let statsLabel = NSTextField(labelWithString: "0 lines   0 characters   0 bytes")
     private let outputView = NSTextView()
@@ -81,6 +82,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return resourcesRoot
         }
         return repoRoot
+    }
+
+    private var logURL: URL {
+        let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library")
+        return library.appendingPathComponent("Logs/MarkItDown UI/markitdown-ui.log")
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -253,6 +260,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         copyButton.action = #selector(copyOutput)
         saveButton.target = self
         saveButton.action = #selector(saveOutput)
+        logButton.target = self
+        logButton.action = #selector(openLog)
+        actions.addArrangedSubview(logButton)
 
         statsLabel.font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)
         statsLabel.textColor = muted
@@ -342,6 +352,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         DispatchQueue.global(qos: .userInitiated).async {
             do {
+                self.log("Starting conversion for \(source)")
                 let result = try self.runWorker(payload: payload)
                 DispatchQueue.main.async {
                     self.applyResult(result)
@@ -350,6 +361,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 DispatchQueue.main.async {
                     self.convertButton.isEnabled = true
                     self.statusLabel.stringValue = error.localizedDescription
+                    self.log("Conversion failed: \(error.localizedDescription)")
                     self.showError(error.localizedDescription)
                 }
             }
@@ -388,6 +400,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Send a compact JSON payload to the Python worker. This keeps the Swift
         // UI independent of MarkItDown internals and avoids reimplementing CLI parsing.
+        log("Worker python: \(python.path)")
+        log("Worker script: \(worker.path)")
         try process.run()
         let data = try JSONSerialization.data(withJSONObject: payload, options: [])
         input.fileHandleForWriting.write(data)
@@ -396,22 +410,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let stdout = output.fileHandleForReading.readDataToEndOfFile()
         let stderr = errorPipe.fileHandleForReading.readDataToEndOfFile()
+        let stdoutText = String(data: stdout, encoding: .utf8) ?? ""
+        let stderrText = String(data: stderr, encoding: .utf8) ?? ""
+        if !stderrText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            log("Worker stderr:\n\(stderrText)")
+        }
+        log("Worker exit code: \(process.terminationStatus)")
+
         let decoder = JSONDecoder()
         do {
             let response = try decoder.decode(ConvertResponse.self, from: stdout)
             if process.terminationStatus != 0 || !response.ok {
-                throw NSError(domain: "MarkItDownUI", code: 2, userInfo: [NSLocalizedDescriptionKey: response.error ?? "Conversion failed."])
+                let message = response.error ?? "Conversion failed."
+                log("Worker JSON error: \(message)")
+                throw NSError(domain: "MarkItDownUI", code: 2, userInfo: [NSLocalizedDescriptionKey: message])
             }
             if let result = response.result {
                 return result
             }
-        } catch {
-            let stderrText = String(data: stderr, encoding: .utf8) ?? ""
-            let stdoutText = String(data: stdout, encoding: .utf8) ?? ""
+            throw NSError(domain: "MarkItDownUI", code: 4, userInfo: [NSLocalizedDescriptionKey: "Conversion failed."])
+        } catch let error as DecodingError {
             let message = stderrText.isEmpty ? stdoutText : stderrText
+            log("Worker JSON decode failed: \(error)")
+            log("Worker stdout:\n\(stdoutText)")
             throw NSError(domain: "MarkItDownUI", code: 3, userInfo: [NSLocalizedDescriptionKey: message.isEmpty ? error.localizedDescription : message])
         }
-        throw NSError(domain: "MarkItDownUI", code: 4, userInfo: [NSLocalizedDescriptionKey: "Conversion failed."])
     }
 
     private func applyResult(_ result: ConvertResult) {
@@ -419,6 +442,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         outputView.string = result.markdown
         statsLabel.stringValue = "\(result.lines) lines   \(result.characters) characters   \(result.bytes) bytes"
         statusLabel.stringValue = "Converted: \(result.source_name)"
+        log("Converted \(result.source_name): \(result.lines) lines, \(result.characters) characters, \(result.bytes) bytes")
         convertButton.isEnabled = true
     }
 
@@ -443,6 +467,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             } catch {
                 showError(error.localizedDescription)
             }
+        }
+    }
+
+    @objc private func openLog() {
+        let url = logURL
+        let directory = url.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        if !FileManager.default.fileExists(atPath: url.path) {
+            FileManager.default.createFile(atPath: url.path, contents: Data(), attributes: nil)
+        }
+        NSWorkspace.shared.open(url)
+    }
+
+    private func log(_ message: String) {
+        let formatter = ISO8601DateFormatter()
+        let line = "[\(formatter.string(from: Date()))] \(message)\n"
+        let directory = logURL.deletingLastPathComponent()
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            if !FileManager.default.fileExists(atPath: logURL.path) {
+                FileManager.default.createFile(atPath: logURL.path, contents: Data(), attributes: nil)
+            }
+            let handle = try FileHandle(forWritingTo: logURL)
+            try handle.seekToEnd()
+            if let data = line.data(using: .utf8) {
+                try handle.write(contentsOf: data)
+            }
+            try handle.close()
+        } catch {
+            NSLog("MarkItDown UI log failed: \(error.localizedDescription)")
         }
     }
 
