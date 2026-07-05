@@ -2,9 +2,9 @@ import AppKit
 
 // Native macOS front-end for MarkItDown.
 //
-// The AppKit process owns the UI only. Conversions run in `ui/convert_worker.py`
-// through the repository-local `.venv/bin/python`, so the app can use
-// MarkItDown's Python dependencies without embedding Python in the app bundle.
+// The AppKit process owns the UI only. Conversions run in a Python worker.
+// In development it uses the repository-local `.venv`; packaged release builds
+// use the Python runtime stored in `MarkItDown UI.app/Contents/Resources`.
 
 struct ConvertResponse: Decodable {
     let ok: Bool
@@ -41,6 +41,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let muted = NSColor(calibratedRed: 0.38, green: 0.43, blue: 0.46, alpha: 1)
     private let inputBackground = NSColor(calibratedWhite: 1.0, alpha: 1)
 
+    private var resourcesRoot: URL? {
+        Bundle.main.resourceURL
+    }
+
     private var repoRoot: URL {
         // The app bundle is stored at the repository root. Keep this path logic
         // simple so double-click launches and direct binary launches both work.
@@ -49,6 +53,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return bundleURL.deletingLastPathComponent()
         }
         return URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    }
+
+    private var workerPython: URL {
+        if let resourcesRoot {
+            let packagedPython = resourcesRoot.appendingPathComponent("python/bin/python3.12")
+            if FileManager.default.isExecutableFile(atPath: packagedPython.path) {
+                return packagedPython
+            }
+        }
+        return repoRoot.appendingPathComponent(".venv/bin/python")
+    }
+
+    private var workerScript: URL {
+        if let resourcesRoot {
+            let packagedWorker = resourcesRoot.appendingPathComponent("ui/convert_worker.py")
+            if FileManager.default.fileExists(atPath: packagedWorker.path) {
+                return packagedWorker
+            }
+        }
+        return repoRoot.appendingPathComponent("ui/convert_worker.py")
+    }
+
+    private var workerDirectory: URL {
+        if let resourcesRoot,
+           FileManager.default.fileExists(atPath: resourcesRoot.appendingPathComponent("ui/convert_worker.py").path) {
+            return resourcesRoot
+        }
+        return repoRoot
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -333,16 +365,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func runWorker(payload: [String: Any]) throws -> ConvertResult {
-        let python = repoRoot.appendingPathComponent(".venv/bin/python")
-        let worker = repoRoot.appendingPathComponent("ui/convert_worker.py")
+        let python = workerPython
+        let worker = workerScript
         if !FileManager.default.isExecutableFile(atPath: python.path) {
-            throw NSError(domain: "MarkItDownUI", code: 1, userInfo: [NSLocalizedDescriptionKey: "Virtual environment not found."])
+            throw NSError(domain: "MarkItDownUI", code: 1, userInfo: [NSLocalizedDescriptionKey: "Python runtime not found. Rebuild the app or run setup first."])
+        }
+        if !FileManager.default.fileExists(atPath: worker.path) {
+            throw NSError(domain: "MarkItDownUI", code: 1, userInfo: [NSLocalizedDescriptionKey: "Conversion worker not found."])
         }
 
         let process = Process()
         process.executableURL = python
         process.arguments = [worker.path]
-        process.currentDirectoryURL = repoRoot
+        process.currentDirectoryURL = workerDirectory
 
         let input = Pipe()
         let output = Pipe()

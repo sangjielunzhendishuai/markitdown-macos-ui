@@ -28,11 +28,30 @@ MarkItDown UI.app
 The app bundle is intentionally stored at the repository root. It expects
 `.venv/bin/python` and `ui/convert_worker.py` to be next to it.
 
+## Release Download
+
+For non-developers, publish a GitHub Release and upload the packaged zip:
+
+```bash
+cd markitdown
+zsh ui/native/package_macos_release.sh
+```
+
+Upload this file to the release:
+
+```text
+dist/MarkItDown-UI-macOS-arm64.zip
+```
+
+Users download the zip, unzip it, and open `MarkItDown UI.app`. They do not need
+to clone the repository or read the source code. The release package embeds the
+Python runtime and MarkItDown dependencies.
+
 ### macOS Notes
 
 - This UI is macOS-specific and uses AppKit.
 - The app forces light Aqua appearance so text remains readable in system dark mode.
-- The app does not embed Python. It delegates conversion to the repository-local `.venv`.
+- Development builds use the repository-local `.venv`; release zips embed Python inside the app bundle.
 - If the app does not launch after rebuilding, run `zsh ui/native/build_macos_app.sh` once to refresh Launch Services registration.
 - `open_markitdown_ui.command` is a convenience launcher that opens the `.app` and exits.
 

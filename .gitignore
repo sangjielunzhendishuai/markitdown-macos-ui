@@ -130,6 +130,7 @@ celerybeat.pid
 .local-python/
 .pip-cache/
 markitdown-ui.log
+dist/
 env/
 venv/
 ENV/
