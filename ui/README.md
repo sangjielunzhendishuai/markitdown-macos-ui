@@ -47,11 +47,16 @@ Users download the zip, unzip it, and open `MarkItDown UI.app`. They do not need
 to clone the repository or read the source code. The release package embeds the
 Python runtime and MarkItDown dependencies.
 
+Because the app is not signed or notarized with an Apple Developer account,
+macOS Gatekeeper may block the first launch. If that happens, right-click
+`MarkItDown UI.app` and choose `Open`.
+
 ### macOS Notes
 
 - This UI is macOS-specific and uses AppKit.
 - The app forces light Aqua appearance so text remains readable in system dark mode.
 - Development builds use the repository-local `.venv`; release zips embed Python inside the app bundle.
+- The distributed app is unsigned and not notarized; first launch may require right-clicking the app and choosing `Open`.
 - If the app does not launch after rebuilding, run `zsh ui/native/build_macos_app.sh` once to refresh Launch Services registration.
 - `open_markitdown_ui.command` is a convenience launcher that opens the `.app` and exits.
 
