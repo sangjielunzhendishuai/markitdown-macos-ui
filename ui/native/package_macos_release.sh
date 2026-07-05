@@ -44,6 +44,9 @@ ditto ".local-python/python" "$RESOURCES/python"
 ditto ".venv/lib/python${PYTHON_VERSION}/site-packages" "$RESOURCES/python/lib/python${PYTHON_VERSION}/site-packages"
 ditto "packages/markitdown/src" "$RESOURCES/packages/markitdown/src"
 cp "ui/convert_worker.py" "$RESOURCES/ui/convert_worker.py"
+cp "LICENSE" "$RESOURCES/LICENSE"
+cp "NOTICE.md" "$RESOURCES/NOTICE.md"
+cp "packages/markitdown/ThirdPartyNotices.md" "$RESOURCES/ThirdPartyNotices.md"
 
 # Remove cache and metadata files from the release copy.
 find "$PACKAGE_APP" -name '__pycache__' -type d -prune -exec rm -rf {} +

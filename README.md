@@ -1,8 +1,11 @@
-# MarkItDown UI for macOS
+# Unofficial MarkItDown UI for macOS
 
 This repository packages a macOS desktop UI around Microsoft's open-source
 MarkItDown converter. It is not the official Microsoft MarkItDown project and
 does not publish the PyPI package.
+
+This project is not affiliated with, endorsed by, sponsored by, or maintained by
+Microsoft, the AutoGen team, or the upstream MarkItDown maintainers.
 
 ## Download
 
@@ -33,6 +36,10 @@ Audio conversion may require `ffmpeg` for some formats.
 The conversion engine is based on the upstream
 [microsoft/markitdown](https://github.com/microsoft/markitdown) project.
 This repository only adds a macOS packaging and UI layer.
+
+The upstream MarkItDown source is distributed under the MIT License. This
+repository preserves the upstream `LICENSE` and third-party notices. See
+`NOTICE.md` for attribution and trademark notes.
 
 ## Build From Source
 

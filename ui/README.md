@@ -2,6 +2,10 @@
 
 This folder contains local UIs for the cloned MarkItDown source tree.
 
+This is an unofficial macOS UI and packaging layer. It is not affiliated with,
+endorsed by, sponsored by, or maintained by Microsoft, the AutoGen team, or the
+upstream MarkItDown maintainers.
+
 - `native/MarkItDownUI.swift`: native macOS AppKit desktop app, no browser and no local port.
 - `convert_worker.py`: Python worker called by the native macOS app.
 - `desktop_app.py`: Tkinter fallback desktop app.
